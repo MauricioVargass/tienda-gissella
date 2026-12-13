@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Panel — Gissella</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/admin.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%231f1c19'/><text x='50' y='70' font-family='Georgia' font-size='62' fill='white' text-anchor='middle'>G</text></svg>" />
+</head>
+<body class="admin">
+  <div id="demoBanner" class="demo-banner" hidden>Modo demostración: entra con cualquier correo y la contraseña <b>demo</b>. Los datos se guardan solo en este navegador.</div>
+
+  <!-- Inicio de sesión -->
+  <section id="vistaLogin" class="login" hidden>
+    <form class="login-card form" id="formLogin">
+      <div class="logo" data-nombre-logo>Gissella<span>.</span></div>
+      <h2>Panel de la tienda</h2>
+      <label class="field"><span>Correo</span><input class="input" type="email" name="email" required autocomplete="username"></label>
+      <label class="field"><span>Contraseña</span><input class="input" type="password" name="password" required autocomplete="current-password"></label>
+      <div class="alert" id="errorLogin" hidden></div>
+      <button class="btn btn-block" type="submit">Entrar</button>
+      <a href="index.html" class="hint" style="text-align:center">← Volver a la tienda</a>
+    </form>
+  </section>
+
+  <!-- Panel -->
+  <div id="vistaPanel" hidden>
+    <header class="a-header">
+      <div class="container">
+        <a href="index.html" class="logo" data-nombre-logo target="_blank">Gissella<span>.</span></a>
+        <nav class="a-tabs">
+          <button data-tab="productos" class="active">Productos</button>
+          <button data-tab="pedidos">Pedidos <span class="pill" id="pendCount" hidden></span></button>
+        </nav>
+        <div class="a-user"><span id="usuarioEmail" class="hint"></span><button class="btn btn-ghost btn-sm" id="btnSalir">Salir</button></div>
+      </div>
+    </header>
+
+    <main class="container a-main">
+      <div class="stats" id="stats"></div>
+
+      <!-- Productos -->
+      <section id="tabProductos">
+        <div class="section-head">
+          <h2>Productos</h2>
+          <div class="toolbar">
+            <input class="input" id="buscarProd" type="search" placeholder="Buscar…" style="width:200px">
+            <select class="select" id="filtroCat"></select>
+            <button class="btn btn-accent" id="btnNuevo">+ Nuevo producto</button>
+          </div>
+        </div>
+        <div class="a-list" id="listaProductos"></div>
+      </section>
+
+      <!-- Pedidos -->
+      <section id="tabPedidos" hidden>
+        <div class="section-head">
+          <h2>Pedidos</h2>
+          <div class="chips" id="filtroEstado" style="margin:0"></div>
+        </div>
+        <div id="listaPedidos" class="orders"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Editor de producto -->
+  <div class="overlay" id="overlay"></div>
+  <aside class="drawer drawer-wide" id="editor">
+    <div class="drawer-head">
+      <h3 id="editorTitulo">Nuevo producto</h3>
+      <button class="icon-btn" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form class="drawer-body form" id="formProducto" style="padding:20px 22px">
+      <div class="field">
+        <span>Fotos <small class="hint">(la primera es la principal)</small></span>
+        <div class="photos" id="fotos"></div>
+        <label class="upload">
+          <input type="file" accept="image/*" multiple id="inputFotos" hidden>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>
+          <span>Subir fotos desde el celular o la computadora</span>
+        </label>
+      </div>
+      <label class="field"><span>Nombre</span><input class="input" name="nombre" required maxlength="120" placeholder="Ej.: Blusa de lino blanca"></label>
+      <label class="field"><span>Descripción</span><textarea name="descripcion" rows="4" maxlength="2000" placeholder="Material, detalles, cómo queda…"></textarea></label>
+      <div class="two">
+        <label class="field"><span>Categoría</span><select name="categoria" id="selCategoria"></select></label>
+        <label class="field"><span>Precio</span><input class="input" name="precio" type="number" min="0" step="0.1" required></label>
+      </div>
+      <label class="field"><span>Precio antes <small class="hint">(opcional, para mostrar oferta)</small></span><input class="input" name="precio_anterior" type="number" min="0" step="0.1"></label>
+      <div class="field">
+        <span>Tallas y stock</span>
+        <div class="presets">
+          <span class="hint">Rellenar:</span>
+          <button type="button" class="chip" data-preset="S,M,L,XL">S M L XL</button>
+          <button type="button" class="chip" data-preset="2,4,6,8,10,12,14,16">Niños 2–16</button>
+          <button type="button" class="chip" data-preset="0-3m,3-6m,6-12m,12-18m">Bebé</button>
+          <button type="button" class="chip" data-preset="26,28,30,32,34">Jean 26–34</button>
+          <button type="button" class="chip" data-preset="Única">Talla única</button>
+        </div>
+        <div id="tallas" class="sizes-edit"></div>
+        <button type="button" class="link-btn" id="btnAddTalla" style="justify-self:start">+ Agregar talla</button>
+      </div>
+      <div class="toggles">
+        <label class="switch"><input type="checkbox" name="visible" checked><span></span> Visible en la tienda</label>
+        <label class="switch"><input type="checkbox" name="destacado"><span></span> Destacado (sale en portada)</label>
+      </div>
+      <div class="alert" id="errorProducto" hidden></div>
+    </form>
+    <div class="drawer-foot row-between">
+      <button class="link-btn" id="btnEliminar" style="color:var(--bad)">Eliminar producto</button>
+      <button class="btn btn-accent" id="btnGuardar">Guardar</button>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+  <script src="js/config.js"></script>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,264 @@
+-- =====================================================================
+--  Tienda Gissella — Base de datos para Supabase
+--  Cómo usar: Supabase > SQL Editor > New query > pega todo > Run.
+--  Luego, al final de este archivo, cambia el correo del administrador.
+-- =====================================================================
+
+create extension if not exists pgcrypto;
+
+-- ---------- Tablas ----------------------------------------------------
+
+create table if not exists public.productos (
+  id              uuid primary key default gen_random_uuid(),
+  nombre          text not null,
+  descripcion     text not null default '',
+  categoria       text not null default 'Mujer',
+  precio          numeric(10,2) not null check (precio >= 0),
+  precio_anterior numeric(10,2),
+  imagenes        text[] not null default '{}',
+  tallas          jsonb  not null default '{}'::jsonb,   -- {"S": 2, "M": 0, "L": 5}
+  destacado       boolean not null default false,
+  visible         boolean not null default true,
+  created_at      timestamptz not null default now()
+);
+
+create table if not exists public.pedidos (
+  id               uuid primary key default gen_random_uuid(),
+  codigo           text not null unique,
+  cliente_nombre   text not null,
+  cliente_telefono text not null,
+  tipo             text not null check (tipo in ('reserva','compra')),
+  entrega          text not null check (entrega in ('recojo','delivery')),
+  direccion        text not null default '',
+  metodo_pago      text not null default '',
+  nota             text not null default '',
+  items            jsonb not null,
+  total            numeric(10,2) not null,
+  estado           text not null default 'pendiente'
+                   check (estado in ('pendiente','pagado','entregado','cancelado','vencido')),
+  expira_en        timestamptz,
+  created_at       timestamptz not null default now()
+);
+
+-- Correos con permiso de administrador (la dueña de la tienda)
+create table if not exists public.admins (
+  email text primary key
+);
+
+-- ---------- ¿Es administrador? ---------------------------------------
+
+create or replace function public.es_admin()
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (
+    select 1 from public.admins
+    where lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  );
+$$;
+
+-- ---------- Seguridad (RLS) ------------------------------------------
+
+alter table public.productos enable row level security;
+alter table public.pedidos   enable row level security;
+alter table public.admins    enable row level security;
+
+drop policy if exists "ver productos" on public.productos;
+create policy "ver productos" on public.productos
+  for select using (visible or public.es_admin());
+
+drop policy if exists "admin productos" on public.productos;
+create policy "admin productos" on public.productos
+  for all using (public.es_admin()) with check (public.es_admin());
+
+drop policy if exists "admin pedidos" on public.pedidos;
+create policy "admin pedidos" on public.pedidos
+  for all using (public.es_admin()) with check (public.es_admin());
+-- (Los clientes NO leen pedidos; los crean solo con la función crear_pedido.)
+
+-- ---------- Devolver stock de un pedido ------------------------------
+
+create or replace function public._devolver_stock(p_items jsonb)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare it jsonb;
+begin
+  for it in select * from jsonb_array_elements(p_items) loop
+    update public.productos
+       set tallas = jsonb_set(
+             tallas,
+             array[it->>'talla'],
+             to_jsonb(coalesce((tallas->>(it->>'talla'))::int, 0) + (it->>'cantidad')::int)
+           )
+     where id = (it->>'producto_id')::uuid;
+  end loop;
+end $$;
+
+-- ---------- Liberar separaciones vencidas ----------------------------
+
+create or replace function public.liberar_reservas_vencidas()
+returns int
+language plpgsql security definer set search_path = public
+as $$
+declare p record; n int := 0;
+begin
+  for p in
+    select * from public.pedidos
+     where estado = 'pendiente' and expira_en is not null and expira_en < now()
+     for update skip locked
+  loop
+    perform public._devolver_stock(p.items);
+    update public.pedidos set estado = 'vencido' where id = p.id;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- ---------- Crear pedido (lo usa la tienda pública) ------------------
+-- Verifica stock, lo descuenta (la prenda queda "separada") y usa los
+-- precios de la base de datos (no confía en lo que envía el navegador).
+
+create or replace function public.crear_pedido(p jsonb)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  horas_reserva constant int := 48;   -- <- horas que se guarda una prenda separada
+  it jsonb; prod public.productos%rowtype;
+  disp int; cant int; v_talla text;
+  v_total numeric := 0; v_items jsonb := '[]'::jsonb;
+  v_codigo text; v_expira timestamptz;
+begin
+  perform public.liberar_reservas_vencidas();
+
+  if length(trim(coalesce(p->>'cliente_nombre',''))) < 2 then
+    raise exception 'Escribe tu nombre';
+  end if;
+  if length(regexp_replace(coalesce(p->>'cliente_telefono',''), '\D', '', 'g')) < 6 then
+    raise exception 'Escribe un número de celular válido';
+  end if;
+  if jsonb_typeof(p->'items') <> 'array' or jsonb_array_length(p->'items') = 0 then
+    raise exception 'El carrito está vacío';
+  end if;
+  if jsonb_array_length(p->'items') > 30 then
+    raise exception 'Demasiados productos en un solo pedido';
+  end if;
+
+  for it in select * from jsonb_array_elements(p->'items') loop
+    cant    := (it->>'cantidad')::int;
+    v_talla := it->>'talla';
+    if cant is null or cant < 1 or cant > 20 then
+      raise exception 'Cantidad inválida';
+    end if;
+
+    select * into prod from public.productos
+     where id = (it->>'producto_id')::uuid and visible
+     for update;
+    if not found then
+      raise exception 'Un producto de tu carrito ya no está disponible';
+    end if;
+
+    disp := coalesce((prod.tallas->>v_talla)::int, 0);
+    if disp < cant then
+      raise exception 'Stock insuficiente: % (talla %). Disponibles: %', prod.nombre, v_talla, disp;
+    end if;
+
+    update public.productos
+       set tallas = jsonb_set(tallas, array[v_talla], to_jsonb(disp - cant))
+     where id = prod.id;
+
+    v_total := v_total + prod.precio * cant;
+    v_items := v_items || jsonb_build_object(
+      'producto_id', prod.id, 'nombre', prod.nombre, 'talla', v_talla,
+      'cantidad', cant, 'precio', prod.precio, 'imagen', coalesce(prod.imagenes[1], '')
+    );
+  end loop;
+
+  v_codigo := upper(substr(md5(random()::text || clock_timestamp()::text), 1, 6));
+  v_expira := now() + make_interval(hours => horas_reserva);
+
+  insert into public.pedidos
+    (codigo, cliente_nombre, cliente_telefono, tipo, entrega, direccion,
+     metodo_pago, nota, items, total, expira_en)
+  values
+    (v_codigo,
+     left(trim(p->>'cliente_nombre'), 120),
+     left(trim(p->>'cliente_telefono'), 30),
+     case when p->>'tipo' = 'compra' then 'compra' else 'reserva' end,
+     case when p->>'entrega' = 'delivery' then 'delivery' else 'recojo' end,
+     left(coalesce(p->>'direccion',''), 300),
+     left(coalesce(p->>'metodo_pago',''), 60),
+     left(coalesce(p->>'nota',''), 500),
+     v_items, v_total, v_expira);
+
+  return jsonb_build_object('codigo', v_codigo, 'total', v_total,
+                            'items', v_items, 'expira_en', v_expira);
+end $$;
+
+-- ---------- Cambiar estado (lo usa el panel de administración) -------
+
+create or replace function public.cambiar_estado_pedido(p_id uuid, p_estado text)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare ped public.pedidos%rowtype;
+begin
+  if not public.es_admin() then raise exception 'No autorizado'; end if;
+  if p_estado not in ('pendiente','pagado','entregado','cancelado') then
+    raise exception 'Estado inválido';
+  end if;
+
+  select * into ped from public.pedidos where id = p_id for update;
+  if not found then raise exception 'Pedido no encontrado'; end if;
+
+  if ped.estado in ('cancelado','vencido') then
+    raise exception 'Este pedido ya fue anulado y su stock devuelto';
+  end if;
+
+  if p_estado = 'cancelado' then
+    perform public._devolver_stock(ped.items);
+  end if;
+
+  update public.pedidos
+     set estado = p_estado,
+         -- una vez pagado ya no vence
+         expira_en = case when p_estado = 'pendiente' then expira_en else null end
+   where id = p_id;
+end $$;
+
+-- ---------- Permisos de ejecución ------------------------------------
+
+revoke all on function public._devolver_stock(jsonb) from public, anon, authenticated;
+grant execute on function public.crear_pedido(jsonb)               to anon, authenticated;
+grant execute on function public.liberar_reservas_vencidas()       to anon, authenticated;
+grant execute on function public.cambiar_estado_pedido(uuid, text) to authenticated;
+grant execute on function public.es_admin()                        to anon, authenticated;
+
+-- ---------- Almacenamiento de fotos ----------------------------------
+
+insert into storage.buckets (id, name, public)
+values ('productos', 'productos', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "fotos publicas" on storage.objects;
+create policy "fotos publicas" on storage.objects
+  for select using (bucket_id = 'productos');
+
+drop policy if exists "admin sube fotos" on storage.objects;
+create policy "admin sube fotos" on storage.objects
+  for insert with check (bucket_id = 'productos' and public.es_admin());
+
+drop policy if exists "admin edita fotos" on storage.objects;
+create policy "admin edita fotos" on storage.objects
+  for update using (bucket_id = 'productos' and public.es_admin());
+
+drop policy if exists "admin borra fotos" on storage.objects;
+create policy "admin borra fotos" on storage.objects
+  for delete using (bucket_id = 'productos' and public.es_admin());
+
+-- ---------- ADMINISTRADORA -------------------------------------------
+-- Cambia este correo por el de tu mamá (el mismo con el que crearás su
+-- usuario en Authentication > Users).
+insert into public.admins (email) values ('gissellaalvarez0411@gmail.com')
+on conflict do nothing;

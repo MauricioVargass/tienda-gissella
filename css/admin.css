@@ -1,0 +1,88 @@
+body.admin { background: #f5f2ec; }
+
+.login { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+.login-card { background: var(--surface); border-radius: 20px; box-shadow: var(--shadow); width: min(420px, 100%); }
+.login-card h2 { font-size: 24px; }
+
+.a-header { background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+.a-header .container { display: flex; align-items: center; gap: 28px; height: 66px; }
+.a-header .logo { font-size: 24px; }
+.a-tabs { display: flex; gap: 6px; }
+.a-tabs button { background: none; border: 0; padding: 8px 14px; border-radius: 999px; cursor: pointer; font-weight: 600; color: var(--muted); }
+.a-tabs button.active { background: var(--ink); color: #fff; }
+.a-user { margin-left: auto; display: flex; gap: 12px; align-items: center; }
+.pill { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; margin-left: 4px; }
+.a-main { padding: 28px 0 60px; }
+.a-main .section-head h2 { font-size: 30px; }
+
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 30px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
+.stat small { color: var(--muted); font-size: 13px; }
+.stat b { display: block; font-family: var(--serif); font-size: 30px; font-weight: 500; margin-top: 4px; }
+
+.a-list { display: grid; gap: 10px; }
+.a-item {
+  display: grid; grid-template-columns: 64px 1fr 120px 130px auto; gap: 16px; align-items: center;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px;
+}
+.a-item img { width: 64px; height: 78px; border-radius: 8px; object-fit: cover; background: var(--accent-soft); }
+.a-item .name { font-weight: 600; }
+.a-item .sub { font-size: 13px; color: var(--muted); }
+.stock-pill { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #e3f1e9; color: var(--ok); justify-self: start; }
+.stock-pill.low { background: #fdf0db; color: var(--warn); }
+.stock-pill.none { background: #f3e1e1; color: var(--bad); }
+.hidden-pill { font-size: 12px; color: var(--muted); }
+
+/* editor */
+.drawer-wide { width: min(560px, 100%); }
+.drawer-body.form { gap: 18px; }
+.photos { display: flex; flex-wrap: wrap; gap: 10px; }
+.photo { position: relative; width: 92px; height: 112px; border-radius: 10px; overflow: hidden; background: var(--accent-soft); }
+.photo img { width: 100%; height: 100%; object-fit: cover; }
+.photo .ph-actions { position: absolute; inset: auto 4px 4px 4px; display: flex; justify-content: space-between; }
+.photo button { width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .92); cursor: pointer; font-size: 13px; line-height: 1; }
+.photo .main-tag { position: absolute; top: 4px; left: 4px; font-size: 10px; background: var(--ink); color: #fff; padding: 2px 6px; border-radius: 999px; }
+.photo.loading::after { content: "Subiendo…"; position: absolute; inset: 0; display: grid; place-items: center; background: rgba(255, 255, 255, .8); font-size: 12px; }
+.upload {
+  display: flex; align-items: center; gap: 10px; justify-content: center; padding: 16px; border: 1.5px dashed var(--line);
+  border-radius: 12px; background: var(--surface); cursor: pointer; color: var(--muted); font-size: 14px;
+}
+.upload:hover { border-color: var(--accent); color: var(--accent); }
+.presets { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.presets .chip { padding: 5px 11px; font-size: 13px; }
+.sizes-edit { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.size-row { display: grid; grid-template-columns: 1fr 70px 28px; gap: 6px; align-items: center; }
+.size-row .input { padding: 9px 10px; }
+.size-row button { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 18px; }
+.toggles { display: grid; gap: 10px; }
+.switch { display: flex; gap: 10px; align-items: center; cursor: pointer; font-size: 15px; }
+.switch input { position: absolute; opacity: 0; }
+.switch span { width: 40px; height: 23px; border-radius: 999px; background: var(--line); position: relative; transition: .2s; flex: none; }
+.switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 17px; height: 17px; border-radius: 50%; background: #fff; transition: .2s; }
+.switch input:checked + span { background: var(--ok); }
+.switch input:checked + span::after { left: 20px; }
+.switch input:focus-visible + span { outline: 2px solid var(--accent); }
+
+/* pedidos */
+.orders { display: grid; gap: 14px; }
+.order { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; display: grid; gap: 12px; }
+.order-head { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.order-code { font-family: ui-monospace, monospace; font-weight: 700; font-size: 17px; letter-spacing: .08em; }
+.estado { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 4px 10px; border-radius: 999px; }
+.estado.pendiente { background: #fdf0db; color: var(--warn); }
+.estado.pagado { background: #e1ecf7; color: #2b5d8f; }
+.estado.entregado { background: #e3f1e9; color: var(--ok); }
+.estado.cancelado, .estado.vencido { background: #eee; color: #777; }
+.order-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; font-size: 14px; }
+.order-items div { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; }
+.order-actions { display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; }
+.btn-danger { background: transparent; color: var(--bad); border-color: #e8caca; }
+
+@media (max-width: 900px) {
+  .stats { grid-template-columns: 1fr 1fr; }
+  .a-item { grid-template-columns: 56px 1fr auto; }
+  .a-item .c-price, .a-item .c-stock { display: none; }
+  .order-grid { grid-template-columns: 1fr; }
+  .a-header .container { gap: 12px; }
+  #usuarioEmail { display: none; }
+}
