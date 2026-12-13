@@ -1,5 +1,5 @@
 -- =====================================================================
---  Tienda Gissella — Base de datos para Supabase
+--  Gissell Store — Base de datos para Supabase
 --  Cómo usar: Supabase > SQL Editor > New query > pega todo > Run.
 --  Luego, al final de este archivo, cambia el correo del administrador.
 -- =====================================================================

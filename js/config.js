@@ -2,7 +2,7 @@
 //  CONFIGURACIÓN DE LA TIENDA — edita solo este archivo
 // =====================================================================
 window.TIENDA = {
-  nombre: "Gissella",
+  nombre: "Gissell Store",
   eslogan: "Moda para toda la familia",
   moneda: "S/",
 

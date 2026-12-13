@@ -1,4 +1,4 @@
-# Tienda Gissella
+# Gissell Store
 
 Tienda online de ropa (mujer, hombre, niños) con:
 
@@ -51,7 +51,7 @@ Si cambias las horas de reserva, cámbialas también en `supabase/schema.sql` (`
 cd C:\Users\Usuario\Downloads\WebGissella
 git init
 git add .
-git commit -m "Tienda Gissella"
+git commit -m "Gissell Store"
 git branch -M main
 git remote add origin https://github.com/TU_USUARIO/tienda-gissella.git
 git push -u origin main
