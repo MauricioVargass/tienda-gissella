@@ -3,10 +3,10 @@
 Tienda online de ropa (mujer, hombre, niños) con:
 
 - **Catálogo público**: categorías, buscador, fotos, tallas con stock.
-- **Carrito** y dos formas de pedir: **Separar** (se guarda 48 h) o **Comprar ahora**.
-- **Sin pasarela de pago**: el cliente paga por Yape / Plin / transferencia / efectivo y confirma por WhatsApp con su código de pedido.
-- **Stock real**: al separar, la prenda se descuenta para que nadie más la compre. Si en 48 h no se paga, vuelve sola a la tienda.
-- **Panel para la dueña** (`/admin.html`): subir productos con fotos desde el celular, editar precios y tallas, ver pedidos, marcarlos como pagados / entregados / cancelados.
+- **Carrito que termina en WhatsApp**: el cliente elige varias prendas y toca *Pedir por WhatsApp*. A la tienda le llega la lista con tallas, precios, total y el link de cada prenda.
+- **Sin pasarela de pago**: se cobra por Yape / Plin / efectivo, conversando por WhatsApp.
+- **Panel para la dueña** (`/admin.html`): subir productos con fotos desde el celular, editar precios y tallas, y **registrar cada venta** (cliente, celular, prendas, cómo pagó). Al registrarla, el stock baja solo; si se anula, vuelve.
+- **Historial de ventas** por mes, con buscador por cliente o celular, y resumen de lo vendido en el mes.
 
 Es HTML + CSS + JavaScript puro (sin instalar nada). Los datos y fotos se guardan en **Supabase** (gratis).
 
@@ -21,12 +21,13 @@ cd C:\Users\Usuario\Downloads\WebGissella
 python -m http.server 8080
 ```
 
-Abre http://localhost:8080 (tienda) y http://localhost:8080/admin.html (panel, contraseña `demo`).
+Abre http://localhost:8080/?demo (tienda) y luego http://localhost:8080/admin.html (panel, contraseña `demo`).
+Sin `?demo`, la web local usa la base de datos real configurada en `js/config.js`.
 
 ## 2. Crear la base de datos (Supabase, gratis)
 
 1. Entra a https://supabase.com → **Start your project** → crea un proyecto (región: *South America (São Paulo)*).
-2. Ve a **SQL Editor → New query**, pega todo el archivo `supabase/schema.sql`.
+2. Ve a **SQL Editor → New query**, pega todo el archivo `supabase/schema.sql` (ya incluye las ventas).
    **Antes de ejecutar**, cambia en la última línea `CORREO_DE_TU_MAMA@gmail.com` por el correo de tu mamá. Pulsa **Run**.
 3. Ve a **Authentication → Users → Add user → Create new user**: ese mismo correo + una contraseña. Marca *Auto Confirm User*.
 4. Ve a **Authentication → Sign In / Providers** y **desactiva "Allow new users to sign up"** (así nadie más puede crear cuentas).
@@ -69,12 +70,11 @@ Después puedes conectar un dominio propio (ej. `gissella.pe` o `.com`, ~S/ 40�
 
 ## Uso diario (para tu mamá)
 
-1. Entrar a `tu-web.com/admin.html` (guárdalo en el celular como acceso directo).
+1. Entrar a `gissellstore.netlify.app/admin.html` (guárdalo en el celular como acceso directo).
 2. **+ Nuevo producto** → subir fotos, nombre, precio, tallas con cantidades → **Guardar**.
-3. Cuando llegue un pedido: aparece en **Pedidos → Por atender** y el cliente le escribe por WhatsApp con su código.
-4. Al recibir el pago → **Marcar pagado**. Al entregar → **Marcar entregado**.
-   Si el cliente se arrepiente → **Cancelar y devolver stock**.
-5. Las separaciones no pagadas en 48 h se cancelan solas y las prendas vuelven a la tienda.
+3. Los clientes escriben por WhatsApp con la lista de lo que quieren.
+4. Cuando se concreta la venta → botón **Vender** del producto (o **Ventas → + Registrar venta**): nombre, celular, prendas, talla, cantidad y precio (se puede cambiar si hizo descuento) → **Guardar venta**. El stock baja solo y, si llega a 0, la prenda sale como *Agotado* en la tienda.
+5. Si un cliente devuelve algo → en **Ventas**, **Anular venta** y el stock vuelve.
 
 ## Si más adelante quieres cobro con tarjeta
 
@@ -91,5 +91,7 @@ js/config.js        ← configuración (lo único que se edita)
 js/data.js          conexión con Supabase / modo demo
 js/tienda.js        lógica de la tienda
 js/admin.js         lógica del panel
-supabase/schema.sql base de datos, reglas de seguridad y funciones
+supabase/schema.sql base de datos completa (para un proyecto nuevo)
+supabase/ventas.sql actualización: registro de ventas
+_headers            cabeceras de seguridad para Netlify
 ```

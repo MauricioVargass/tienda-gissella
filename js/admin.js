@@ -5,11 +5,11 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 let productos = [];
-let pedidos = [];
+let ventas = [];
 let editando = null;           // producto en edición
 let fotos = [];                // urls de fotos del producto en edición
 let subiendo = 0;
-let filtroEstado = "pendiente";
+
 
 $$("[data-nombre-logo]").forEach((el) => (el.innerHTML = `${esc(CFG.nombre)}<span>.</span>`));
 document.title = `Panel — ${CFG.nombre}`;
@@ -42,30 +42,29 @@ $("#formLogin").addEventListener("submit", async (e) => {
 $("#btnSalir").onclick = async () => { await api.salir(); location.reload(); };
 
 async function recargar() {
-  try { [productos, pedidos] = await Promise.all([api.productos({ todos: true }), api.pedidos()]); }
+  try { [productos, ventas] = await Promise.all([api.productos({ todos: true }), api.ventas()]); }
   catch (e) { toast("Error: " + e.message); return; }
-  pintarStats(); pintarProductos(); pintarPedidos();
+  pintarStats(); pintarProductos(); pintarVentas();
 }
 
 // ------------------------------------------------------------- pestañas
 $$(".a-tabs button").forEach((b) => b.onclick = () => {
   $$(".a-tabs button").forEach((x) => x.classList.toggle("active", x === b));
   $("#tabProductos").hidden = b.dataset.tab !== "productos";
-  $("#tabPedidos").hidden = b.dataset.tab !== "pedidos";
+  $("#tabVentas").hidden = b.dataset.tab !== "ventas";
 });
 
 function pintarStats() {
-  const pend = pedidos.filter((p) => p.estado === "pendiente");
   const mes = new Date(); mes.setDate(1); mes.setHours(0, 0, 0, 0);
-  const ventas = pedidos.filter((p) => ["pagado", "entregado"].includes(p.estado) && new Date(p.created_at) >= mes)
-    .reduce((a, p) => a + Number(p.total), 0);
+  const delMes = ventas.filter((v) => v.estado === "vigente" && new Date(v.created_at) >= mes);
+  const monto = delMes.reduce((a, v) => a + Number(v.total), 0);
+  const prendas = delMes.reduce((a, v) => a + v.items.reduce((x, it) => x + it.cantidad, 0), 0);
   const agotados = productos.filter((p) => p.visible && stockTotal(p) === 0).length;
   $("#stats").innerHTML = `
+    <div class="stat"><small>Ventas de este mes</small><b>${money(monto)}</b></div>
+    <div class="stat"><small>Prendas vendidas este mes</small><b>${prendas}</b></div>
     <div class="stat"><small>Productos publicados</small><b>${productos.filter((p) => p.visible).length}</b></div>
-    <div class="stat"><small>Pedidos por atender</small><b>${pend.length}</b></div>
-    <div class="stat"><small>Ventas de este mes</small><b>${money(ventas)}</b></div>
     <div class="stat"><small>Productos agotados</small><b>${agotados}</b></div>`;
-  $("#pendCount").hidden = !pend.length; $("#pendCount").textContent = pend.length;
 }
 
 // ------------------------------------------------------------- productos
@@ -89,11 +88,17 @@ function pintarProductos() {
       </div>
       <div class="c-price price">${money(p.precio)}</div>
       <div class="c-stock"><span class="stock-pill ${s === 0 ? "none" : s <= 3 ? "low" : ""}">${s === 0 ? "Agotado" : `${s} en stock`}</span></div>
-      <button class="btn btn-ghost btn-sm" data-editar="${p.id}">Editar</button>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-sm" data-vender="${p.id}" ${s ? "" : "disabled"}>Vender</button>
+        <button class="btn btn-ghost btn-sm" data-editar="${p.id}">Editar</button>
+      </div>
     </div>`;
   }).join("") : `<div class="empty">Aún no hay productos. Toca “+ Nuevo producto” para subir el primero.</div>`;
 }
-$("#listaProductos").onclick = (e) => { const b = e.target.closest("[data-editar]"); if (b) abrirEditor(productos.find((p) => p.id === b.dataset.editar)); };
+$("#listaProductos").onclick = (e) => {
+  const ed = e.target.closest("[data-editar]"); if (ed) abrirEditor(productos.find((p) => p.id === ed.dataset.editar));
+  const ve = e.target.closest("[data-vender]"); if (ve) abrirVenta(ve.dataset.vender);
+};
 $("#btnNuevo").onclick = () => abrirEditor(null);
 
 // ------------------------------------------------------------- editor
@@ -116,7 +121,7 @@ function abrirEditor(p) {
   $("#editor").classList.add("open"); $("#overlay").classList.add("open");
   $("#editor .drawer-body").scrollTop = 0;
 }
-function cerrarEditor() { $("#editor").classList.remove("open"); $("#overlay").classList.remove("open"); }
+function cerrarEditor() { $$(".drawer.open").forEach((d) => d.classList.remove("open")); $("#overlay").classList.remove("open"); }
 $$("[data-cerrar]").forEach((b) => (b.onclick = cerrarEditor));
 $("#overlay").onclick = cerrarEditor;
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarEditor(); });
@@ -200,58 +205,147 @@ $("#btnEliminar").onclick = async () => {
   catch (ex) { toast("Error: " + ex.message); }
 };
 
-// ------------------------------------------------------------- pedidos
-const ESTADOS = [
-  ["pendiente", "Por atender"], ["pagado", "Pagados"], ["entregado", "Entregados"],
-  ["cancelado", "Cancelados"], ["vencido", "Vencidos"], ["todos", "Todos"],
-];
-function pintarPedidos() {
-  $("#filtroEstado").innerHTML = ESTADOS.map(([k, l]) => {
-    const n = k === "todos" ? pedidos.length : pedidos.filter((p) => p.estado === k).length;
-    return `<button class="chip ${k === filtroEstado ? "active" : ""}" data-estado="${k}">${l} (${n})</button>`;
-  }).join("");
-  const lista = pedidos.filter((p) => filtroEstado === "todos" || p.estado === filtroEstado);
-  const fecha = (d) => new Date(d).toLocaleString("es-PE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+// ------------------------------------------------------------- ventas
+const conStock = () => productos.filter((p) => stockTotal(p) > 0).sort((a, b) => a.nombre.localeCompare(b.nombre));
 
-  $("#listaPedidos").innerHTML = lista.length ? lista.map((p) => {
-    const tel = String(p.cliente_telefono).replace(/\D/g, "");
-    const telWa = tel.length <= 9 ? CFG.whatsapp.slice(0, CFG.whatsapp.length - 9) + tel : tel;
-    const horas = p.expira_en ? Math.max(0, Math.round((new Date(p.expira_en) - Date.now()) / 36e5)) : null;
-    const msg = `Hola ${p.cliente_nombre}, te escribo de ${CFG.nombre} por tu pedido ${p.codigo}.`;
+function abrirVenta(productoId) {
+  const f = $("#formVenta"); f.reset();
+  $("#errorVenta").hidden = true;
+  $("#selPago").innerHTML = [...CFG.pagos.map((m) => m.metodo), "Otro"].map((m) => `<option>${esc(m)}</option>`).join("");
+  $("#lineasVenta").innerHTML = "";
+  agregarLinea(productoId);
+  calcularTotal();
+  $("#editorVenta").classList.add("open"); $("#overlay").classList.add("open");
+  setTimeout(() => f.cliente_nombre.focus(), 250);
+}
+$("#btnNuevaVenta").onclick = () => abrirVenta();
+$("#btnAddLinea").onclick = () => { agregarLinea(); calcularTotal(); };
+
+function agregarLinea(productoId) {
+  const lista = conStock();
+  if (!lista.length) { toast("No hay productos con stock"); return; }
+  const row = document.createElement("div");
+  row.className = "sale-line";
+  row.innerHTML = `
+    <select class="full" data-f="producto">${lista.map((p) =>
+      `<option value="${p.id}" ${p.id === productoId ? "selected" : ""}>${esc(p.nombre)} — ${money(p.precio)}</option>`).join("")}</select>
+    <div class="mini">
+      <label>Talla<select data-f="talla"></select></label>
+      <label>Cantidad<input class="input" data-f="cantidad" type="number" min="1" value="1"></label>
+      <label>Precio c/u<input class="input" data-f="precio" type="number" min="0" step="0.1"></label>
+    </div>
+    <button type="button" class="quitar" aria-label="Quitar">×</button>`;
+  const sel = row.querySelector('[data-f="producto"]');
+  const prepararTallas = () => {
+    const p = productos.find((x) => x.id === sel.value);
+    row.querySelector('[data-f="talla"]').innerHTML = Object.entries(p.tallas).filter(([, n]) => n > 0)
+      .map(([t, n]) => `<option value="${esc(t)}">${esc(t)} (quedan ${n})</option>`).join("");
+    row.querySelector('[data-f="precio"]').value = p.precio;
+    calcularTotal();
+  };
+  sel.onchange = prepararTallas;
+  row.querySelector(".quitar").onclick = () => { if ($$("#lineasVenta .sale-line").length > 1) { row.remove(); calcularTotal(); } };
+  row.oninput = calcularTotal;
+  $("#lineasVenta").append(row);
+  prepararTallas();
+}
+
+function leerLineas() {
+  return $$("#lineasVenta .sale-line").map((r) => ({
+    producto_id: r.querySelector('[data-f="producto"]').value,
+    talla: r.querySelector('[data-f="talla"]').value,
+    cantidad: parseInt(r.querySelector('[data-f="cantidad"]').value, 10) || 0,
+    precio: parseFloat(r.querySelector('[data-f="precio"]').value),
+  }));
+}
+function calcularTotal() {
+  $("#totalVenta").textContent = money(leerLineas().reduce((a, l) => a + (l.precio || 0) * l.cantidad, 0));
+}
+
+$("#btnGuardarVenta").onclick = async () => {
+  const f = $("#formVenta"), err = $("#errorVenta");
+  const fallo = (m) => { err.textContent = m; err.hidden = false; };
+  const lineas = leerLineas();
+  if (f.cliente_nombre.value.trim().length < 2) return fallo("Escribe el nombre del cliente.");
+  if (lineas.some((l) => !l.talla)) return fallo("Elige la talla de cada prenda.");
+  if (lineas.some((l) => l.cantidad < 1)) return fallo("La cantidad debe ser al menos 1.");
+  if (lineas.some((l) => !(l.precio >= 0))) return fallo("Revisa los precios.");
+  // juntar líneas repetidas (misma prenda y talla)
+  const unidas = [];
+  for (const l of lineas) {
+    const ex = unidas.find((u) => u.producto_id === l.producto_id && u.talla === l.talla && u.precio === l.precio);
+    if (ex) ex.cantidad += l.cantidad; else unidas.push({ ...l });
+  }
+  const btn = $("#btnGuardarVenta"); btn.disabled = true; btn.textContent = "Guardando…";
+  try {
+    await api.registrarVenta({
+      cliente_nombre: f.cliente_nombre.value.trim(), cliente_telefono: f.cliente_telefono.value.trim(),
+      metodo_pago: f.metodo_pago.value, nota: f.nota.value.trim(), items: unidas,
+    });
+    cerrarEditor(); toast("Venta registrada y stock actualizado"); await recargar();
+  } catch (ex) { fallo(ex.message); }
+  btn.disabled = false; btn.textContent = "Guardar venta";
+};
+
+// ---- historial
+const MESES = () => {
+  const set = new Map();
+  for (const v of ventas) {
+    const d = new Date(v.created_at), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    set.set(k, d.toLocaleDateString("es-PE", { month: "long", year: "numeric" }));
+  }
+  return [...set];
+};
+function pintarVentas() {
+  const sel = $("#filtroMes"), actual = sel.value || "todos";
+  sel.innerHTML = `<option value="todos">Todos los meses</option>` +
+    MESES().map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("");
+  sel.value = [...sel.options].some((o) => o.value === actual) ? actual : "todos";
+
+  const txt = $("#buscarVenta").value.trim().toLowerCase();
+  const lista = ventas.filter((v) => {
+    const d = new Date(v.created_at), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    return (sel.value === "todos" || k === sel.value) &&
+      (!txt || `${v.cliente_nombre} ${v.cliente_telefono}`.toLowerCase().includes(txt));
+  });
+  const vig = lista.filter((v) => v.estado === "vigente");
+  $("#resumenVentas").textContent = lista.length
+    ? `${vig.length} venta${vig.length === 1 ? "" : "s"} · ${money(vig.reduce((a, v) => a + Number(v.total), 0))}` : "";
+
+  const fecha = (d) => new Date(d).toLocaleString("es-PE", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  $("#listaVentas").innerHTML = lista.length ? lista.map((v) => {
+    const tel = String(v.cliente_telefono || "").replace(/\D/g, "");
+    const telWa = tel.length === 9 ? "51" + tel : tel;
     return `
-    <article class="order">
+    <article class="order ${v.estado}">
       <div class="order-head">
-        <span class="order-code">#${esc(p.codigo)}</span>
-        <span class="estado ${p.estado}">${esc(p.estado)}</span>
-        <span class="tag" style="background:var(--accent-soft)">${p.tipo === "compra" ? "Compra" : "Separación"}</span>
-        <span class="hint">${fecha(p.created_at)}</span>
-        ${p.estado === "pendiente" && horas !== null ? `<span class="hint ${horas < 6 ? "warn" : ""}">Vence en ${horas} h</span>` : ""}
-        <b style="margin-left:auto">${money(p.total)}</b>
+        <b>${esc(v.cliente_nombre)}</b>
+        ${tel ? `<a class="hint" href="https://wa.me/${telWa}" target="_blank" rel="noopener">${esc(v.cliente_telefono)}</a>` : ""}
+        ${v.estado === "anulada" ? `<span class="estado cancelado">Anulada</span>` : ""}
+        <span class="hint">${fecha(v.created_at)}</span>
+        <b style="margin-left:auto">${money(v.total)}</b>
       </div>
       <div class="order-grid">
-        <div class="order-items">${p.items.map((it) =>
-          `<div><span>${it.cantidad} × ${esc(it.nombre)} <span class="hint">(${esc(it.talla)})</span></span><span>${money(it.precio * it.cantidad)}</span></div>`).join("")}</div>
-        <div>
-          <div><b>${esc(p.cliente_nombre)}</b> · ${esc(p.cliente_telefono)}</div>
-          <div class="hint">${p.entrega === "delivery" ? `Delivery: ${esc(p.direccion)}` : "Recojo en tienda"} · Pago: ${esc(p.metodo_pago)}</div>
-          ${p.nota ? `<div class="hint">Nota: ${esc(p.nota)}</div>` : ""}
+        <div class="order-items">${v.items.map((it) =>
+          `<div><span class="it">${it.imagen ? `<img src="${esc(it.imagen)}" alt="">` : ""}${it.cantidad} × ${esc(it.nombre)} <span class="hint">&nbsp;(${esc(it.talla)})</span></span><span>${money(it.precio * it.cantidad)}</span></div>`).join("")}</div>
+        <div class="hint">
+          ${v.metodo_pago ? `Pagó con: ${esc(v.metodo_pago)}<br>` : ""}
+          ${v.nota ? `Nota: ${esc(v.nota)}` : ""}
         </div>
       </div>
-      <div class="order-actions">
-        <a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="https://wa.me/${telWa}?text=${encodeURIComponent(msg)}">WhatsApp al cliente</a>
-        ${p.estado === "pendiente" ? `<button class="btn btn-sm" data-accion="pagado" data-id="${p.id}">Marcar pagado</button>` : ""}
-        ${["pendiente", "pagado"].includes(p.estado) ? `<button class="btn btn-ghost btn-sm" data-accion="entregado" data-id="${p.id}">Marcar entregado</button>` : ""}
-        ${["pendiente", "pagado"].includes(p.estado) ? `<button class="btn btn-danger btn-sm" data-accion="cancelado" data-id="${p.id}">Cancelar y devolver stock</button>` : ""}
-      </div>
+      ${v.estado === "vigente" ? `<div class="order-actions">
+        <button class="btn btn-danger btn-sm" data-anular="${v.id}">Anular venta (devuelve el stock)</button>
+      </div>` : ""}
     </article>`;
-  }).join("") : `<div class="empty">No hay pedidos en esta lista.</div>`;
+  }).join("") : `<div class="empty">${ventas.length ? "No hay ventas con ese filtro." : "Aún no registras ventas. Cuando vendas algo por WhatsApp, toca “+ Registrar venta” o el botón “Vender” del producto."}</div>`;
 }
-$("#filtroEstado").onclick = (e) => { const b = e.target.closest("[data-estado]"); if (b) { filtroEstado = b.dataset.estado; pintarPedidos(); } };
-$("#listaPedidos").onclick = async (e) => {
-  const b = e.target.closest("[data-accion]"); if (!b) return;
-  if (b.dataset.accion === "cancelado" && !confirm("¿Cancelar este pedido? Las prendas vuelven a estar disponibles en la tienda.")) return;
+$("#buscarVenta").oninput = pintarVentas;
+$("#filtroMes").onchange = pintarVentas;
+$("#listaVentas").onclick = async (e) => {
+  const b = e.target.closest("[data-anular]"); if (!b) return;
+  if (!confirm("¿Anular esta venta? Las prendas vuelven a estar disponibles en la tienda.")) return;
   b.disabled = true;
-  try { await api.cambiarEstado(b.dataset.id, b.dataset.accion); toast("Pedido actualizado"); await recargar(); }
+  try { await api.anularVenta(b.dataset.anular); toast("Venta anulada"); await recargar(); }
   catch (ex) { toast("Error: " + ex.message); b.disabled = false; }
 };
 
@@ -259,4 +353,4 @@ let tt;
 function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2600); }
 
 iniciar();
-setInterval(() => { if (!$("#vistaPanel").hidden && !$("#editor").classList.contains("open")) recargar(); }, 60000);
+setInterval(() => { if (!$("#vistaPanel").hidden && !$(".drawer.open")) recargar(); }, 60000);

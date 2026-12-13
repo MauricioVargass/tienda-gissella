@@ -18,7 +18,6 @@ window.TIENDA = {
     { metodo: "Efectivo al recoger", detalle: "Pagas cuando recoges tu prenda" },
   ],
 
-  horasReserva: 48, // debe coincidir con horas_reserva en supabase/schema.sql
   direccionTienda: "Lima, Perú",
   instagram: "", // ej. "https://instagram.com/tutienda"
   facebook: "",

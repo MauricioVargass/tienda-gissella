@@ -1,7 +1,11 @@
 // Capa de datos: usa Supabase si está configurado; si no, MODO DEMO
 // (todo se guarda en localStorage de este navegador).
+// En tu PC puedes forzar el modo demo abriendo http://localhost:8080/?demo
 const CFG = window.TIENDA;
-export const DEMO = !(CFG.supabaseUrl && CFG.supabaseAnonKey);
+const forzarDemo = ["localhost", "127.0.0.1"].includes(location.hostname) &&
+  (new URLSearchParams(location.search).has("demo") || sessionStorage.getItem("gs_forzar_demo"));
+if (forzarDemo) sessionStorage.setItem("gs_forzar_demo", "1");
+export const DEMO = !(CFG.supabaseUrl && CFG.supabaseAnonKey) || !!forzarDemo;
 
 let sb = null;
 if (!DEMO) {
@@ -30,7 +34,7 @@ export async function comprimirImagen(file, max = 1400, calidad = 0.82) {
 }
 
 // ---------------------------------------------------------------- modo demo
-const LS = { prod: "gs_demo_productos", ped: "gs_demo_pedidos", user: "gs_demo_user" };
+const LS = { prod: "gs_demo_productos", ventas: "gs_demo_ventas", user: "gs_demo_user" };
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
@@ -68,18 +72,6 @@ function demoProductos() {
   if (!p) { p = semilla(); write(LS.prod, p); }
   return p;
 }
-
-function demoLiberarVencidas() {
-  const peds = read(LS.ped, []);
-  const prods = demoProductos();
-  let cambio = false;
-  for (const ped of peds) {
-    if (ped.estado === "pendiente" && ped.expira_en && new Date(ped.expira_en) < new Date()) {
-      devolver(prods, ped.items); ped.estado = "vencido"; cambio = true;
-    }
-  }
-  if (cambio) { write(LS.prod, prods); write(LS.ped, peds); }
-}
 function devolver(prods, items) {
   for (const it of items) {
     const p = prods.find((x) => x.id === it.producto_id);
@@ -91,19 +83,18 @@ const fileToDataURL = (blob) => new Promise((r) => { const fr = new FileReader()
 
 // ---------------------------------------------------------------- API
 const fail = (error) => { if (error) throw new Error(error.message || String(error)); };
+const num = (x) => (x == null ? null : Number(x));
 
 export const api = {
   async productos({ todos = false } = {}) {
     if (DEMO) {
-      demoLiberarVencidas();
       return demoProductos().filter((p) => todos || p.visible)
         .sort((a, b) => b.created_at.localeCompare(a.created_at));
     }
-    await sb.rpc("liberar_reservas_vencidas");
     let q = sb.from("productos").select("*").order("created_at", { ascending: false });
     if (!todos) q = q.eq("visible", true);
     const { data, error } = await q; fail(error);
-    return data.map((p) => ({ ...p, precio: Number(p.precio), precio_anterior: p.precio_anterior == null ? null : Number(p.precio_anterior) }));
+    return data.map((p) => ({ ...p, precio: num(p.precio), precio_anterior: num(p.precio_anterior) }));
   },
 
   async guardarProducto(p) {
@@ -116,7 +107,7 @@ export const api = {
       const prods = demoProductos();
       if (p.id) Object.assign(prods.find((x) => x.id === p.id), fila);
       else prods.push({ ...fila, id: uid(), created_at: new Date().toISOString() });
-      try { write(LS.prod, prods); } catch { throw new Error("El modo demo se quedó sin espacio para fotos. Conecta Supabase para guardar sin límite."); }
+      try { write(LS.prod, prods); } catch { throw new Error("El modo demo se quedó sin espacio para fotos."); }
       return;
     }
     const { error } = p.id
@@ -139,51 +130,43 @@ export const api = {
     return sb.storage.from("productos").getPublicUrl(ruta).data.publicUrl;
   },
 
-  async crearPedido(pedido) {
+  // ------------- ventas (las registra la dueña desde el panel)
+  async ventas() {
+    if (DEMO) return read(LS.ventas, []);
+    const { data, error } = await sb.from("ventas").select("*").order("created_at", { ascending: false }).limit(1000);
+    fail(error);
+    return data.map((v) => ({ ...v, total: Number(v.total) }));
+  },
+
+  async registrarVenta(v) {
     if (DEMO) {
-      demoLiberarVencidas();
       const prods = demoProductos();
       const items = []; let total = 0;
-      for (const it of pedido.items) {
-        const p = prods.find((x) => x.id === it.producto_id && x.visible);
-        if (!p) throw new Error("Un producto de tu carrito ya no está disponible");
+      for (const it of v.items) {
+        const p = prods.find((x) => x.id === it.producto_id);
+        if (!p) throw new Error("Producto no encontrado");
         const disp = Number(p.tallas[it.talla]) || 0;
-        if (disp < it.cantidad) throw new Error(`Stock insuficiente: ${p.nombre} (talla ${it.talla}). Disponibles: ${disp}`);
+        if (disp < it.cantidad) throw new Error(`No hay stock suficiente de ${p.nombre} (talla ${it.talla}). Quedan ${disp}`);
         p.tallas[it.talla] = disp - it.cantidad;
-        total += p.precio * it.cantidad;
-        items.push({ producto_id: p.id, nombre: p.nombre, talla: it.talla, cantidad: it.cantidad, precio: p.precio, imagen: p.imagenes[0] || "" });
+        const precio = it.precio ?? p.precio;
+        total += precio * it.cantidad;
+        items.push({ producto_id: p.id, nombre: p.nombre, talla: it.talla, cantidad: it.cantidad, precio, imagen: p.imagenes[0] || "" });
       }
-      const res = {
-        id: uid(), codigo: Math.random().toString(36).slice(2, 8).toUpperCase(),
-        ...pedido, items, total, estado: "pendiente",
-        expira_en: new Date(Date.now() + CFG.horasReserva * 3600e3).toISOString(),
-        created_at: new Date().toISOString(),
-      };
       write(LS.prod, prods);
-      write(LS.ped, [res, ...read(LS.ped, [])]);
-      return res;
+      write(LS.ventas, [{ id: uid(), ...v, items, total, estado: "vigente", created_at: new Date().toISOString() }, ...read(LS.ventas, [])]);
+      return;
     }
-    const { data, error } = await sb.rpc("crear_pedido", { p: pedido }); fail(error);
-    return data;
+    const { error } = await sb.rpc("registrar_venta", { p: v }); fail(error);
   },
 
-  async pedidos() {
-    if (DEMO) { demoLiberarVencidas(); return read(LS.ped, []); }
-    await sb.rpc("liberar_reservas_vencidas");
-    const { data, error } = await sb.from("pedidos").select("*").order("created_at", { ascending: false }).limit(500);
-    fail(error);
-    return data.map((p) => ({ ...p, total: Number(p.total) }));
-  },
-
-  async cambiarEstado(id, estado) {
+  async anularVenta(id) {
     if (DEMO) {
-      const peds = read(LS.ped, []); const ped = peds.find((p) => p.id === id);
-      if (["cancelado", "vencido"].includes(ped.estado)) throw new Error("Este pedido ya fue anulado y su stock devuelto");
-      if (estado === "cancelado") { const prods = demoProductos(); devolver(prods, ped.items); write(LS.prod, prods); }
-      ped.estado = estado; if (estado !== "pendiente") ped.expira_en = null;
-      write(LS.ped, peds); return;
+      const ventas = read(LS.ventas, []); const v = ventas.find((x) => x.id === id);
+      if (v.estado === "anulada") throw new Error("Esta venta ya estaba anulada");
+      const prods = demoProductos(); devolver(prods, v.items); write(LS.prod, prods);
+      v.estado = "anulada"; write(LS.ventas, ventas); return;
     }
-    const { error } = await sb.rpc("cambiar_estado_pedido", { p_id: id, p_estado: estado }); fail(error);
+    const { error } = await sb.rpc("anular_venta", { p_id: id }); fail(error);
   },
 
   // ------------- sesión de la administradora

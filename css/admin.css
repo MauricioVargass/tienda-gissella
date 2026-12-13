@@ -86,3 +86,18 @@ body.admin { background: #f5f2ec; }
   .a-header .container { gap: 12px; }
   #usuarioEmail { display: none; }
 }
+
+/* ventas */
+.sale-lines { display: grid; gap: 10px; }
+.sale-line {
+  display: grid; grid-template-columns: 1fr; gap: 8px; padding: 12px; border: 1px solid var(--line);
+  border-radius: 12px; background: var(--surface); position: relative;
+}
+.sale-line select, .sale-line .input { padding: 9px 10px; border-radius: 9px; border: 1px solid var(--line); background: #fff; width: 100%; }
+.sale-line .full { grid-column: 1 / -1; width: calc(100% - 30px) !important; }
+.sale-line .mini { display: grid; grid-template-columns: 1.2fr .8fr 1fr; gap: 8px; grid-column: 1 / -1; }
+.sale-line .mini label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+.sale-line .quitar { position: absolute; top: 17px; right: 10px; border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 18px; }
+.order.anulada { opacity: .55; }
+.order-items img { width: 34px; height: 42px; object-fit: cover; border-radius: 6px; margin-right: 8px; background: var(--accent-soft); }
+.order-items .it { display: flex; align-items: center; }

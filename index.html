@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Gissell Store — Moda para toda la familia</title>
-  <meta name="description" content="Ropa para mujer, hombre y niños. Separa tu prenda o cómprala y paga con Yape, Plin o en efectivo." />
+  <meta name="description" content="Ropa para mujer, hombre y niños. Arma tu pedido, pide por WhatsApp y paga con Yape, Plin o en efectivo." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&display=swap" rel="stylesheet" />
@@ -12,8 +12,8 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%239a4a2c'/><text x='50' y='70' font-family='Georgia' font-size='62' fill='white' text-anchor='middle'>G</text></svg>" />
 </head>
 <body>
-  <div id="demoBanner" class="demo-banner" hidden>Modo demostración: los pedidos y productos se guardan solo en este navegador. Conecta Supabase para publicarla de verdad.</div>
-  <div class="topbar">Separa tu prenda por <b data-horas>48</b> horas · Paga con <span data-pagos>Yape o Plin</span></div>
+  <div id="demoBanner" class="demo-banner" hidden>Modo demostración: los productos se guardan solo en este navegador.</div>
+  <div class="topbar">Arma tu pedido y envíalo por WhatsApp · Paga con <span data-pagos>Yape o Plin</span></div>
 
   <header class="header">
     <div class="container">
@@ -37,7 +37,7 @@
         <div>
           <div class="eyebrow">Nueva temporada</div>
           <h1>Ropa linda para <em>toda</em> la familia.</h1>
-          <p id="heroTexto">Prendas seleccionadas para mujer, hombre y niños. Elige tu talla, sepárala en segundos y recógela o recíbela en casa.</p>
+          <p id="heroTexto">Prendas seleccionadas para mujer, hombre y niños. Elige tu talla, arma tu pedido y envíalo por WhatsApp en segundos.</p>
           <div class="hero-cta">
             <a href="#catalogo" class="btn btn-accent">Ver novedades</a>
             <a href="#como-comprar" class="btn btn-ghost">¿Cómo comprar?</a>
@@ -50,8 +50,8 @@
     <div class="perks">
       <div class="container">
         <div class="perk">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          <div><b>Separa sin pagar</b><small>Te guardamos la prenda <span data-horas>48</span> horas</small></div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7Z"/><path d="M9 10h6M9 13h4"/></svg>
+          <div><b>Pide por WhatsApp</b><small>Te atendemos directamente</small></div>
         </div>
         <div class="perk">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg>
@@ -90,10 +90,10 @@
       <div class="container">
         <div class="section-head"><h2>¿Cómo comprar?</h2></div>
         <div class="steps">
-          <div class="step"><div class="step-n">01</div><h3>Elige tu prenda</h3><p>Escoge la talla y agrégala al carrito.</p></div>
-          <div class="step"><div class="step-n">02</div><h3>Sepárala o cómprala</h3><p>Deja tu nombre y celular. Tu prenda queda reservada <span data-horas>48</span> horas.</p></div>
+          <div class="step"><div class="step-n">01</div><h3>Elige tu prenda</h3><p>Escoge la talla y agrégala al carrito. Puedes llevar varias.</p></div>
+          <div class="step"><div class="step-n">02</div><h3>Envía tu pedido</h3><p>Toca “Pedir por WhatsApp” y nos llega tu lista con tallas y precios.</p></div>
           <div class="step"><div class="step-n">03</div><h3>Paga como prefieras</h3><p><span data-pagos-todos>Yape, Plin o efectivo</span>.</p></div>
-          <div class="step"><div class="step-n">04</div><h3>Confirma por WhatsApp</h3><p>Envíanos tu código de pedido y coordinamos la entrega.</p></div>
+          <div class="step"><div class="step-n">04</div><h3>Recibe tu ropa</h3><p>Coordinamos recojo o delivery por WhatsApp.</p></div>
         </div>
       </div>
     </section>
@@ -126,8 +126,9 @@
     <div class="drawer-body" id="carritoItems"></div>
     <div class="drawer-foot" id="carritoFoot">
       <div class="row-between total-row"><span>Total</span><span id="carritoTotal"></span></div>
-      <button class="btn btn-accent btn-block" id="btnCheckout">Separar o comprar</button>
-      <p class="hint" style="text-align:center;margin:10px 0 0">No necesitas tarjeta. Pagas con <span data-pagos-todos>Yape, Plin o efectivo</span>.</p>
+      <button class="btn btn-wa btn-block" id="btnCheckout"><svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.3Z"/></svg> Pedir por WhatsApp</button>
+      <p class="hint" style="text-align:center;margin:10px 0 0">Te confirmamos disponibilidad por WhatsApp. Pagas con <span data-pagos-todos>Yape, Plin o efectivo</span>.</p>
+      <p style="text-align:center;margin:6px 0 0"><button class="link-btn" id="btnVaciar">Vaciar carrito</button></p>
     </div>
   </aside>
 
@@ -136,14 +137,6 @@
     <div class="modal-box">
       <button class="icon-btn modal-close" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <div id="productoDetalle"></div>
-    </div>
-  </div>
-
-  <!-- Checkout -->
-  <div class="modal" id="modalCheckout" role="dialog" aria-modal="true">
-    <div class="modal-box narrow">
-      <button class="icon-btn modal-close" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-      <div id="checkoutContenido"></div>
     </div>
   </div>
 

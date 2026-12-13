@@ -35,7 +35,7 @@
         <a href="index.html" class="logo" data-nombre-logo target="_blank">Gissell Store<span>.</span></a>
         <nav class="a-tabs">
           <button data-tab="productos" class="active">Productos</button>
-          <button data-tab="pedidos">Pedidos <span class="pill" id="pendCount" hidden></span></button>
+          <button data-tab="ventas">Ventas</button>
         </nav>
         <div class="a-user"><span id="usuarioEmail" class="hint"></span><button class="btn btn-ghost btn-sm" id="btnSalir">Salir</button></div>
       </div>
@@ -57,13 +57,18 @@
         <div class="a-list" id="listaProductos"></div>
       </section>
 
-      <!-- Pedidos -->
-      <section id="tabPedidos" hidden>
+      <!-- Ventas -->
+      <section id="tabVentas" hidden>
         <div class="section-head">
-          <h2>Pedidos</h2>
-          <div class="chips" id="filtroEstado" style="margin:0"></div>
+          <h2>Ventas</h2>
+          <div class="toolbar">
+            <input class="input" id="buscarVenta" type="search" placeholder="Buscar cliente o celular…" style="width:240px">
+            <select class="select" id="filtroMes"></select>
+            <button class="btn btn-accent" id="btnNuevaVenta">+ Registrar venta</button>
+          </div>
         </div>
-        <div id="listaPedidos" class="orders"></div>
+        <div class="hint" id="resumenVentas" style="margin:-12px 0 16px"></div>
+        <div id="listaVentas" class="orders"></div>
       </section>
     </main>
   </div>
@@ -114,6 +119,34 @@
     <div class="drawer-foot row-between">
       <button class="link-btn" id="btnEliminar" style="color:var(--bad)">Eliminar producto</button>
       <button class="btn btn-accent" id="btnGuardar">Guardar</button>
+    </div>
+  </aside>
+
+  <!-- Registrar venta -->
+  <aside class="drawer drawer-wide" id="editorVenta">
+    <div class="drawer-head">
+      <h3>Registrar venta</h3>
+      <button class="icon-btn" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form class="drawer-body form" id="formVenta" style="padding:20px 22px" novalidate>
+      <div class="two">
+        <label class="field"><span>Nombre del cliente</span><input class="input" name="cliente_nombre" required maxlength="120"></label>
+        <label class="field"><span>Celular</span><input class="input" name="cliente_telefono" inputmode="tel" maxlength="30" placeholder="Opcional"></label>
+      </div>
+      <div class="field">
+        <span>Prendas vendidas</span>
+        <div id="lineasVenta" class="sale-lines"></div>
+        <button type="button" class="link-btn" id="btnAddLinea" style="justify-self:start">+ Agregar otra prenda</button>
+      </div>
+      <div class="two">
+        <label class="field"><span>Cómo pagó</span><select name="metodo_pago" id="selPago"></select></label>
+        <label class="field"><span>Nota</span><input class="input" name="nota" maxlength="500" placeholder="Ej.: delivery a Surco"></label>
+      </div>
+      <div class="alert" id="errorVenta" hidden></div>
+    </form>
+    <div class="drawer-foot row-between">
+      <div><span class="hint">Total</span><div class="price" id="totalVenta" style="font-size:22px">S/ 0.00</div></div>
+      <button class="btn btn-accent" id="btnGuardarVenta">Guardar venta</button>
     </div>
   </aside>
 
