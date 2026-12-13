@@ -52,7 +52,7 @@ function semilla() {
   const d = (n, desc, cat, precio, ant, tallas, c1, c2, dest = false) => ({
     id: uid(), nombre: n, descripcion: desc, categoria: cat, precio, precio_anterior: ant,
     imagenes: [placeholder(n, c1, c2)], tallas, destacado: dest, visible: true,
-    created_at: new Date(Date.now() - Math.random() * 9e8).toISOString(),
+    created_at: new Date(Date.now() - (20 + Math.random() * 160) * 864e5).toISOString(),
   });
   return [
     d("Blusa de lino", "Blusa fresca de lino con botones de nácar. Ideal para el día a día.", "Mujer", 59.9, 79.9, { S: 2, M: 3, L: 1 }, "#c9a58b", "#8c6a55", true),
@@ -72,6 +72,34 @@ function demoProductos() {
   if (!p) { p = semilla(); write(LS.prod, p); }
   return p;
 }
+// Ventas de ejemplo de los últimos 6 meses (solo modo demo, para ver el Resumen)
+function demoVentas() {
+  let v = read(LS.ventas, null);
+  if (v) return v;
+  const prods = demoProductos();
+  const peso = { "Polo básico algodón": 9, "Blusa de lino": 7, "Conjunto deportivo niño": 6, "Body para bebé (pack x3)": 5,
+    "Vestido floral midi": 4, "Camisa Oxford": 3, "Vestido de tul niña": 2 }; // Jean y Bolso: nunca se venden
+  const bolsa = prods.flatMap((p) => Array(peso[p.nombre] || 0).fill(p));
+  const clientes = [["Rosa Quispe", "987111222"], ["Carmen Díaz", "986333444"], ["Lucía Torres", "985555666"],
+    ["Pedro Ramos", "984777888"], ["Ana Flores", "983999000"], ["Julia Mendoza", "982123456"], ["Sofía Vega", "981654321"]];
+  let semilla = 7; const rnd = () => ((semilla = (semilla * 9301 + 49297) % 233280) / 233280);
+  v = [];
+  for (let i = 0; i < 70; i++) {
+    const dias = Math.floor(rnd() ** 0.8 * 175);
+    const p = bolsa[Math.floor(rnd() * bolsa.length)];
+    const tallas = Object.keys(p.tallas);
+    const t = tallas[Math.min(tallas.length - 1, Math.floor(rnd() ** 1.3 * tallas.length * 0.9 + (tallas.length > 2 ? 0.6 : 0)))];
+    const cant = rnd() < 0.85 ? 1 : 2;
+    const [n, tel] = clientes[Math.floor(rnd() ** 1.6 * clientes.length)];
+    v.push({ id: uid(), cliente_nombre: n, cliente_telefono: tel, metodo_pago: rnd() < 0.7 ? "Yape" : "Plin", nota: "",
+      items: [{ producto_id: p.id, nombre: p.nombre, talla: t, cantidad: cant, precio: p.precio, imagen: p.imagenes[0] }],
+      total: p.precio * cant, estado: "vigente", created_at: new Date(Date.now() - dias * 864e5 - rnd() * 864e5).toISOString() });
+  }
+  v.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  write(LS.ventas, v);
+  return v;
+}
+
 function devolver(prods, items) {
   for (const it of items) {
     const p = prods.find((x) => x.id === it.producto_id);
@@ -132,7 +160,7 @@ export const api = {
 
   // ------------- ventas (las registra la dueña desde el panel)
   async ventas() {
-    if (DEMO) return read(LS.ventas, []);
+    if (DEMO) return demoVentas();
     const { data, error } = await sb.from("ventas").select("*").order("created_at", { ascending: false }).limit(1000);
     fail(error);
     return data.map((v) => ({ ...v, total: Number(v.total) }));
@@ -153,7 +181,7 @@ export const api = {
         items.push({ producto_id: p.id, nombre: p.nombre, talla: it.talla, cantidad: it.cantidad, precio, imagen: p.imagenes[0] || "" });
       }
       write(LS.prod, prods);
-      write(LS.ventas, [{ id: uid(), ...v, items, total, estado: "vigente", created_at: new Date().toISOString() }, ...read(LS.ventas, [])]);
+      write(LS.ventas, [{ id: uid(), ...v, items, total, estado: "vigente", created_at: new Date().toISOString() }, ...demoVentas()]);
       return;
     }
     const { error } = await sb.rpc("registrar_venta", { p: v }); fail(error);
@@ -161,7 +189,7 @@ export const api = {
 
   async anularVenta(id) {
     if (DEMO) {
-      const ventas = read(LS.ventas, []); const v = ventas.find((x) => x.id === id);
+      const ventas = demoVentas(); const v = ventas.find((x) => x.id === id);
       if (v.estado === "anulada") throw new Error("Esta venta ya estaba anulada");
       const prods = demoProductos(); devolver(prods, v.items); write(LS.prod, prods);
       v.estado = "anulada"; write(LS.ventas, ventas); return;

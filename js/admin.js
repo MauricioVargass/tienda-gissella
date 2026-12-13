@@ -1,4 +1,5 @@
 import { api, DEMO, money, esc, stockTotal } from "./data.js";
+import { pintarResumen } from "./resumen.js";
 
 const CFG = window.TIENDA;
 const $ = (s, el = document) => el.querySelector(s);
@@ -44,28 +45,17 @@ $("#btnSalir").onclick = async () => { await api.salir(); location.reload(); };
 async function recargar() {
   try { [productos, ventas] = await Promise.all([api.productos({ todos: true }), api.ventas()]); }
   catch (e) { toast("Error: " + e.message); return; }
-  pintarStats(); pintarProductos(); pintarVentas();
+  pintarProductos(); pintarVentas();
+  pintarResumen(productos, ventas, { editar: (id) => abrirEditor(productos.find((p) => p.id === id)) });
 }
 
 // ------------------------------------------------------------- pestañas
 $$(".a-tabs button").forEach((b) => b.onclick = () => {
   $$(".a-tabs button").forEach((x) => x.classList.toggle("active", x === b));
-  $("#tabProductos").hidden = b.dataset.tab !== "productos";
-  $("#tabVentas").hidden = b.dataset.tab !== "ventas";
+  for (const t of ["resumen", "productos", "ventas"])
+    $(`#tab${t[0].toUpperCase() + t.slice(1)}`).hidden = b.dataset.tab !== t;
+  window.scrollTo(0, 0);
 });
-
-function pintarStats() {
-  const mes = new Date(); mes.setDate(1); mes.setHours(0, 0, 0, 0);
-  const delMes = ventas.filter((v) => v.estado === "vigente" && new Date(v.created_at) >= mes);
-  const monto = delMes.reduce((a, v) => a + Number(v.total), 0);
-  const prendas = delMes.reduce((a, v) => a + v.items.reduce((x, it) => x + it.cantidad, 0), 0);
-  const agotados = productos.filter((p) => p.visible && stockTotal(p) === 0).length;
-  $("#stats").innerHTML = `
-    <div class="stat"><small>Ventas de este mes</small><b>${money(monto)}</b></div>
-    <div class="stat"><small>Prendas vendidas este mes</small><b>${prendas}</b></div>
-    <div class="stat"><small>Productos publicados</small><b>${productos.filter((p) => p.visible).length}</b></div>
-    <div class="stat"><small>Productos agotados</small><b>${agotados}</b></div>`;
-}
 
 // ------------------------------------------------------------- productos
 $("#filtroCat").innerHTML = ["Todas", ...CFG.categorias].map((c) => `<option>${esc(c)}</option>`).join("");

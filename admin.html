@@ -34,7 +34,8 @@
       <div class="container">
         <a href="index.html" class="logo" data-nombre-logo target="_blank">Gissell Store<span>.</span></a>
         <nav class="a-tabs">
-          <button data-tab="productos" class="active">Productos</button>
+          <button data-tab="resumen" class="active">Resumen</button>
+          <button data-tab="productos">Productos</button>
           <button data-tab="ventas">Ventas</button>
         </nav>
         <div class="a-user"><span id="usuarioEmail" class="hint"></span><button class="btn btn-ghost btn-sm" id="btnSalir">Salir</button></div>
@@ -42,10 +43,11 @@
     </header>
 
     <main class="container a-main">
-      <div class="stats" id="stats"></div>
+      <!-- Resumen -->
+      <section id="tabResumen"></section>
 
       <!-- Productos -->
-      <section id="tabProductos">
+      <section id="tabProductos" hidden>
         <div class="section-head">
           <h2>Productos</h2>
           <div class="toolbar">
