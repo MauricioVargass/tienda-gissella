@@ -129,10 +129,10 @@ function abrirProducto(id) {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.img) { img = +b.dataset.img; pintar(); }
     else if (b.dataset.talla) { talla = b.dataset.talla; cant = Math.min(cant, disp(talla)) || 1; pintar(); }
-    else if (b.dataset.q) { const max = talla ? disp(talla) : 20; cant = Math.max(1, Math.min(max, cant + +b.dataset.q)); pintar(); }
+    else if (b.dataset.q) { const max = Math.min(10, talla ? disp(talla) : 10); cant = Math.max(1, Math.min(max, cant + +b.dataset.q)); pintar(); }
     else if (b.id === "btnAgregar") {
       const ex = carrito.find((c) => c.id === p.id && c.talla === talla);
-      if (ex) ex.cantidad += cant; else carrito.push({ id: p.id, talla, cantidad: cant });
+      if (ex) ex.cantidad = Math.min(10, ex.cantidad + cant); else carrito.push({ id: p.id, talla, cantidad: cant });
       guardarCarrito(); cerrarTodo(); toast(`${p.nombre} (${talla}) agregado`); abrirCarrito();
     }
   };
@@ -177,7 +177,7 @@ $("#carritoItems").addEventListener("click", (e) => {
   if (b.dataset.quitar) { carrito.splice(+b.dataset.quitar, 1); guardarCarrito(); }
   if (b.dataset.d) {
     const c = carrito[+b.dataset.i]; const p = productos.find((x) => x.id === c.id);
-    const max = Number(p.tallas[c.talla]) || 0;
+    const max = Math.min(10, Number(p.tallas[c.talla]) || 0);
     c.cantidad += +b.dataset.d;
     if (c.cantidad > max) { c.cantidad = max; toast(`Solo hay ${max} en talla ${c.talla}`); }
     if (c.cantidad < 1) carrito.splice(+b.dataset.i, 1);

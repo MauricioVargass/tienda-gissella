@@ -128,27 +128,41 @@ declare
   it jsonb; prod public.productos%rowtype;
   disp int; cant int; v_talla text;
   v_total numeric := 0; v_items jsonb := '[]'::jsonb;
-  v_codigo text; v_expira timestamptz;
+  v_codigo text; v_expira timestamptz; v_tel text;
 begin
   perform public.liberar_reservas_vencidas();
 
   if length(trim(coalesce(p->>'cliente_nombre',''))) < 2 then
     raise exception 'Escribe tu nombre';
   end if;
-  if length(regexp_replace(coalesce(p->>'cliente_telefono',''), '\D', '', 'g')) < 6 then
+  v_tel := regexp_replace(coalesce(p->>'cliente_telefono',''), '\D', '', 'g');
+  if length(v_tel) < 6 or length(v_tel) > 15 then
     raise exception 'Escribe un número de celular válido';
   end if;
-  if jsonb_typeof(p->'items') <> 'array' or jsonb_array_length(p->'items') = 0 then
+  if coalesce(jsonb_typeof(p->'items'), '') <> 'array'
+     or coalesce(jsonb_array_length(p->'items'), 0) = 0 then
     raise exception 'El carrito está vacío';
   end if;
-  if jsonb_array_length(p->'items') > 30 then
+  if jsonb_array_length(p->'items') > 15 then
     raise exception 'Demasiados productos en un solo pedido';
   end if;
 
+  -- Freno contra quien quiera "separar" todo el stock con pedidos falsos
+  if (select count(*) from public.pedidos
+       where estado = 'pendiente'
+         and regexp_replace(cliente_telefono, '\D', '', 'g') = v_tel) >= 3 then
+    raise exception 'Ya tienes 3 pedidos pendientes. Escríbenos por WhatsApp para confirmarlos antes de hacer otro.';
+  end if;
+  if (select count(*) from public.pedidos
+       where created_at > now() - interval '10 minutes') >= 20 then
+    raise exception 'Estamos recibiendo muchos pedidos. Intenta de nuevo en unos minutos.';
+  end if;
+
   for it in select * from jsonb_array_elements(p->'items') loop
+    if jsonb_typeof(it) <> 'object' then raise exception 'Pedido inválido'; end if;
     cant    := (it->>'cantidad')::int;
     v_talla := it->>'talla';
-    if cant is null or cant < 1 or cant > 20 then
+    if cant is null or cant < 1 or cant > 10 then
       raise exception 'Cantidad inválida';
     end if;
 
@@ -237,9 +251,12 @@ grant execute on function public.es_admin()                        to anon, auth
 
 -- ---------- Almacenamiento de fotos ----------------------------------
 
-insert into storage.buckets (id, name, public)
-values ('productos', 'productos', true)
-on conflict (id) do update set public = true;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('productos', 'productos', true, 5242880, array['image/webp','image/jpeg','image/png'])
+on conflict (id) do update
+  set public = true,
+      file_size_limit = 5242880,                                   -- 5 MB por foto
+      allowed_mime_types = array['image/webp','image/jpeg','image/png'];
 
 drop policy if exists "fotos publicas" on storage.objects;
 create policy "fotos publicas" on storage.objects
