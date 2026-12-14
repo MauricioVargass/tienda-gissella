@@ -19,6 +19,14 @@ window.TIENDA = {
   ],
 
   direccionTienda: "Lima, Perú",
+
+  // Datos legales (aparecen en el pie de página, el Libro de Reclamaciones
+  // y la política de privacidad). Complétalos cuando tengas el RUC.
+  ruc: "",                 // ej. "10XXXXXXXXX"
+  razonSocial: "",         // nombre que figura en SUNAT, ej. "ÁLVAREZ ... GISSELLA"
+  domicilioFiscal: "",     // dirección exacta (la que figura en SUNAT)
+  correo: "",              // correo de contacto de la tienda (para reclamos y privacidad)
+  diasCambio: 7,           // días que tiene el cliente para pedir un cambio
   instagram: "", // ej. "https://instagram.com/tutienda"
   facebook: "",
 

@@ -34,7 +34,7 @@ export async function comprimirImagen(file, max = 1400, calidad = 0.82) {
 }
 
 // ---------------------------------------------------------------- modo demo
-const LS = { prod: "gs_demo_productos", ventas: "gs_demo_ventas", user: "gs_demo_user" };
+const LS = { prod: "gs_demo_productos", ventas: "gs_demo_ventas", user: "gs_demo_user", reclamos: "gs_demo_reclamos" };
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
@@ -195,6 +195,32 @@ export const api = {
       v.estado = "anulada"; write(LS.ventas, ventas); return;
     }
     const { error } = await sb.rpc("anular_venta", { p_id: id }); fail(error);
+  },
+
+  // ------------- libro de reclamaciones
+  async registrarReclamo(r) {
+    if (DEMO) {
+      const lista = read(LS.reclamos, []);
+      const numero = lista.length + 1, fecha = new Date().toISOString();
+      const codigo = `${String(numero).padStart(6, "0")}-${new Date().getFullYear()}`;
+      write(LS.reclamos, [{ id: uid(), numero, codigo, ...r, estado: "pendiente", respuesta: "", fecha_respuesta: null, created_at: fecha }, ...lista]);
+      return { codigo, fecha };
+    }
+    const { data, error } = await sb.rpc("registrar_reclamo", { p: r }); fail(error);
+    return data;
+  },
+  async reclamos() {
+    if (DEMO) return read(LS.reclamos, []);
+    const { data, error } = await sb.from("reclamos").select("*").order("created_at", { ascending: false });
+    fail(error); return data;
+  },
+  async responderReclamo(id, respuesta) {
+    const cambios = { respuesta, estado: "respondido", fecha_respuesta: new Date().toISOString() };
+    if (DEMO) {
+      const lista = read(LS.reclamos, []); Object.assign(lista.find((x) => x.id === id), cambios);
+      write(LS.reclamos, lista); return;
+    }
+    const { error } = await sb.from("reclamos").update(cambios).eq("id", id); fail(error);
   },
 
   // ------------- sesión de la administradora

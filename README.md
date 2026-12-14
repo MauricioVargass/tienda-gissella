@@ -7,6 +7,8 @@ Tienda online de ropa (mujer, hombre, niños) con:
 - **Sin pasarela de pago**: se cobra por Yape / Plin / efectivo, conversando por WhatsApp.
 - **Panel para la dueña** (`/admin.html`): subir productos con fotos desde el celular, editar precios y tallas, y **registrar cada venta** (cliente, celular, prendas, cómo pagó). Al registrarla, el stock baja solo; si se anula, vuelve.
 - **Resumen para decidir qué comprar**: ventas por mes, lo más vendido, tallas que más salen, ventas por categoría, qué reponer, qué no volver a comprar (prendas que llevan tiempo sin venderse) y mejores clientes.
+- **Libro de Reclamaciones Virtual** (`/libro-reclamaciones.html`), con constancia imprimible y pestaña *Reclamos* en el panel para responder dentro del plazo.
+- **Páginas legales**: política de privacidad y de cambios y devoluciones. El RUC, la razón social y el domicilio fiscal se configuran en `js/config.js` y aparecen en el pie de página.
 - **Historial de ventas** por mes, con buscador por cliente o celular, y resumen de lo vendido en el mes.
 
 Es HTML + CSS + JavaScript puro (sin instalar nada). Los datos y fotos se guardan en **Supabase** (gratis).
@@ -95,5 +97,7 @@ js/admin.js         lógica del panel
 js/resumen.js       pestaña Resumen (dashboard)
 supabase/schema.sql base de datos completa (para un proyecto nuevo)
 supabase/ventas.sql actualización: registro de ventas
+supabase/reclamos.sql actualización: libro de reclamaciones
+libro-reclamaciones.html, privacidad.html, cambios.html  páginas legales
 _headers            cabeceras de seguridad para Netlify
 ```

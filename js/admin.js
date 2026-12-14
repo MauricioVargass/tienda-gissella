@@ -7,6 +7,8 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 let productos = [];
 let ventas = [];
+let reclamos = [];
+let errorReclamos = "";
 let editando = null;           // producto en edición
 let fotos = [];                // urls de fotos del producto en edición
 let subiendo = 0;
@@ -43,16 +45,18 @@ $("#formLogin").addEventListener("submit", async (e) => {
 $("#btnSalir").onclick = async () => { await api.salir(); location.reload(); };
 
 async function recargar() {
-  try { [productos, ventas] = await Promise.all([api.productos({ todos: true }), api.ventas()]); }
+  try { [productos, ventas] = await Promise.all([api.productos({ todos: true }), api.ventas()]);
+    try { reclamos = await api.reclamos(); errorReclamos = ""; }
+    catch (e) { reclamos = []; errorReclamos = e.message; } }
   catch (e) { toast("Error: " + e.message); return; }
-  pintarProductos(); pintarVentas();
+  pintarProductos(); pintarVentas(); pintarReclamos();
   pintarResumen(productos, ventas, { editar: (id) => abrirEditor(productos.find((p) => p.id === id)) });
 }
 
 // ------------------------------------------------------------- pestañas
 $$(".a-tabs button").forEach((b) => b.onclick = () => {
   $$(".a-tabs button").forEach((x) => x.classList.toggle("active", x === b));
-  for (const t of ["resumen", "productos", "ventas"])
+  for (const t of ["resumen", "productos", "ventas", "reclamos"])
     $(`#tab${t[0].toUpperCase() + t.slice(1)}`).hidden = b.dataset.tab !== t;
   window.scrollTo(0, 0);
 });
@@ -339,8 +343,78 @@ $("#listaVentas").onclick = async (e) => {
   catch (ex) { toast("Error: " + ex.message); b.disabled = false; }
 };
 
+// ------------------------------------------------------------- reclamos
+function diasHabilesDesde(fecha) {
+  let n = 0; const d = new Date(fecha); d.setHours(0, 0, 0, 0);
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  while (d < hoy) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w !== 0 && w !== 6) n++; }
+  return n; // no descuenta feriados: tómalo como referencia
+}
+function pintarReclamos() {
+  const pend = reclamos.filter((r) => r.estado === "pendiente");
+  $("#pillReclamos").hidden = !pend.length; $("#pillReclamos").textContent = pend.length;
+  if (errorReclamos) {
+    $("#listaReclamos").innerHTML = `<div class="alert">No se pudieron cargar los reclamos (${esc(errorReclamos)}). Si aún no ejecutaste <b>supabase/reclamos.sql</b> en Supabase, hazlo primero.</div>`;
+    return;
+  }
+  const fecha = (d) => new Date(d).toLocaleString("es-PE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  $("#listaReclamos").innerHTML = reclamos.length ? reclamos.map((r) => {
+    const usados = diasHabilesDesde(r.created_at), quedan = 15 - usados;
+    const tel = String(r.telefono || "").replace(/\D/g, ""), wa = tel.length === 9 ? "51" + tel : tel;
+    const asunto = `Respuesta a su ${r.tipo} N.° ${r.codigo} — ${CFG.nombre}`;
+    return `
+    <article class="order">
+      <div class="order-head">
+        <span class="order-code">N.° ${esc(r.codigo)}</span>
+        <span class="estado ${r.estado === "pendiente" ? "pendiente" : "entregado"}">${r.estado === "pendiente" ? "Pendiente" : "Respondido"}</span>
+        <span class="tag" style="background:var(--accent-soft)">${r.tipo === "queja" ? "Queja" : "Reclamo"}</span>
+        <span class="hint">${fecha(r.created_at)}</span>
+        ${r.estado === "pendiente" ? `<b class="${quedan <= 3 ? "txt-bad" : ""}" style="margin-left:auto">${quedan > 0 ? `Quedan ${quedan} días hábiles` : "¡Plazo vencido!"}</b>` : ""}
+      </div>
+      <div class="order-grid">
+        <div>
+          <div><b>${esc(r.nombre)}</b> · ${esc(r.tipo_documento)} ${esc(r.numero_documento)}</div>
+          <div class="hint">${esc(r.domicilio)}</div>
+          <div class="hint">${[r.telefono, r.email].filter(Boolean).map(esc).join(" · ")}</div>
+          ${r.menor_de_edad ? `<div class="hint">Menor de edad · Apoderado: ${esc(r.apoderado)}</div>` : ""}
+          <div style="margin-top:8px"><b>${r.bien_tipo === "servicio" ? "Servicio" : "Producto"}:</b> ${esc(r.bien_descripcion)}${r.monto ? ` · S/ ${Number(r.monto).toFixed(2)}` : ""}</div>
+        </div>
+        <div>
+          <div><b>Detalle:</b> <span style="white-space:pre-line">${esc(r.detalle)}</span></div>
+          ${r.pedido ? `<div style="margin-top:6px"><b>Pide:</b> <span style="white-space:pre-line">${esc(r.pedido)}</span></div>` : ""}
+        </div>
+      </div>
+      ${r.estado === "respondido" ? `
+        <div class="note"><b>Tu respuesta (${fecha(r.fecha_respuesta)}):</b><br><span style="white-space:pre-line">${esc(r.respuesta)}</span></div>`
+      : `<div class="field"><span>Tu respuesta</span><textarea class="input" rows="3" data-resp="${r.id}" placeholder="Explica qué solución le das al cliente"></textarea></div>`}
+      <div class="order-actions">
+        ${r.estado === "pendiente" ? `<button class="btn btn-sm" data-guardar-resp="${r.id}">Guardar respuesta</button>` : ""}
+        ${r.email ? `<a class="btn btn-ghost btn-sm" data-mail="${r.id}" href="mailto:${esc(r.email)}?subject=${encodeURIComponent(asunto)}">Responder por correo</a>` : ""}
+        ${tel ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(`Hola ${r.nombre}, le escribimos de ${CFG.nombre} sobre su ${r.tipo} N.° ${r.codigo}.`)}">WhatsApp</a>` : ""}
+      </div>
+    </article>`;
+  }).join("") : `<div class="empty">No hay reclamos. ¡Bien! 🙌</div>`;
+}
+$("#listaReclamos").onclick = async (e) => {
+  const mail = e.target.closest("[data-mail]");
+  if (mail) { // incluir en el correo lo que ya escribió
+    const r = reclamos.find((x) => x.id === mail.dataset.mail);
+    const txt = r.respuesta || $(`[data-resp="${r.id}"]`)?.value || "";
+    const asunto = `Respuesta a su ${r.tipo} N.° ${r.codigo} — ${CFG.nombre}`;
+    mail.href = `mailto:${r.email}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(`Estimado(a) ${r.nombre}:\n\nEn atención a su ${r.tipo} N.° ${r.codigo}, le informamos:\n\n${txt}\n\nAtentamente,\n${CFG.razonSocial || CFG.nombre}`)}`;
+    return;
+  }
+  const b = e.target.closest("[data-guardar-resp]"); if (!b) return;
+  const txt = $(`[data-resp="${b.dataset.guardarResp}"]`).value.trim();
+  if (txt.length < 5) { toast("Escribe la respuesta antes de guardar"); return; }
+  if (!confirm("¿Guardar la respuesta? Luego envíasela al cliente por correo o WhatsApp.")) return;
+  b.disabled = true;
+  try { await api.responderReclamo(b.dataset.guardarResp, txt); toast("Respuesta guardada"); await recargar(); }
+  catch (ex) { toast("Error: " + ex.message); b.disabled = false; }
+};
+
 let tt;
 function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2600); }
 
 iniciar();
-setInterval(() => { if (!$("#vistaPanel").hidden && !$(".drawer.open")) recargar(); }, 60000);
+setInterval(() => { if (!$("#vistaPanel").hidden && !$(".drawer.open") && !$$("[data-resp]").some((t) => t.value)) recargar(); }, 60000);

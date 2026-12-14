@@ -1,4 +1,5 @@
 import { api, DEMO, money, esc, stockTotal } from "./data.js";
+import { pieLegal } from "./legal.js";
 
 const CFG = window.TIENDA;
 const $ = (s, el = document) => el.querySelector(s);
@@ -26,7 +27,7 @@ function aplicarMarca() {
     ${CFG.instagram ? `<a href="${esc(CFG.instagram)}" target="_blank" rel="noopener">Instagram</a>` : ""}
     ${CFG.facebook ? `<a href="${esc(CFG.facebook)}" target="_blank" rel="noopener">Facebook</a>` : ""}
     <a>${esc(CFG.direccionTienda)}</a>`;
-  $("#copy").textContent = `© ${new Date().getFullYear()} ${CFG.nombre}. Todos los derechos reservados.`;
+  $("#copy").innerHTML = pieLegal();
 
   const cats = ["Todo", ...CFG.categorias];
   $("#nav").innerHTML = CFG.categorias.slice(0, 5).map((c) => `<button data-cat="${esc(c)}">${esc(c)}</button>`).join("");

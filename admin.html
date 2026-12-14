@@ -37,6 +37,7 @@
           <button data-tab="resumen" class="active">Resumen</button>
           <button data-tab="productos">Productos</button>
           <button data-tab="ventas">Ventas</button>
+          <button data-tab="reclamos">Reclamos <span class="pill" id="pillReclamos" hidden></span></button>
         </nav>
         <div class="a-user"><span id="usuarioEmail" class="hint"></span><button class="btn btn-ghost btn-sm" id="btnSalir">Salir</button></div>
       </div>
@@ -57,6 +58,16 @@
           </div>
         </div>
         <div class="a-list" id="listaProductos"></div>
+      </section>
+
+      <!-- Reclamos -->
+      <section id="tabReclamos" hidden>
+        <div class="section-head">
+          <h2>Libro de Reclamaciones</h2>
+          <a class="btn btn-ghost btn-sm" href="libro-reclamaciones.html" target="_blank">Ver formulario público</a>
+        </div>
+        <div class="note" style="margin-bottom:16px">Por ley debes responder cada reclamo en un máximo de <b>15 días hábiles</b>, por escrito (de preferencia al correo del cliente). Escribe tu respuesta aquí para que quede registrada.</div>
+        <div id="listaReclamos" class="orders"></div>
       </section>
 
       <!-- Ventas -->

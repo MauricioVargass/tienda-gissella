@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Libro de Reclamaciones — Gissell Store</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%239a4a2c'/><text x='50' y='70' font-family='Georgia' font-size='62' fill='white' text-anchor='middle'>G</text></svg>" />
+</head>
+<body>
+  <header class="header">
+    <div class="container">
+      <a href="./" class="logo" data-nombre-logo>Gissell Store<span>.</span></a>
+      <div class="header-actions"><a href="./" class="btn btn-ghost btn-sm">← Volver a la tienda</a></div>
+    </div>
+  </header>
+
+  <main class="container legal">
+    <div class="legal-head">
+      <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19v16H5.5A1.5 1.5 0 0 0 4 20.5v-16Z"/><path d="M4 20.5A1.5 1.5 0 0 1 5.5 19H19v2H5.5A1.5 1.5 0 0 1 4 20.5ZM8 7h7M8 10h7"/></svg>
+      <div>
+        <h1>Libro de Reclamaciones</h1>
+        <p class="hint">Conforme a lo establecido en el Código de Protección y Defensa del Consumidor (Ley N.° 29571).</p>
+      </div>
+    </div>
+
+    <div class="proveedor" id="proveedor"></div>
+
+    <form class="form-card" id="formReclamo" novalidate>
+      <fieldset>
+        <legend>1. Datos de la persona que reclama</legend>
+        <label class="field"><span>Nombre y apellidos *</span><input class="input" name="nombre" maxlength="150" required autocomplete="name"></label>
+        <div class="two">
+          <label class="field"><span>Tipo de documento *</span>
+            <select class="input" name="tipo_documento"><option>DNI</option><option>Carné de extranjería</option><option>Pasaporte</option><option>RUC</option></select></label>
+          <label class="field"><span>Número de documento *</span><input class="input" name="numero_documento" maxlength="20" required></label>
+        </div>
+        <label class="field"><span>Domicilio *</span><input class="input" name="domicilio" maxlength="300" required autocomplete="street-address"></label>
+        <div class="two">
+          <label class="field"><span>Teléfono / celular</span><input class="input" name="telefono" inputmode="tel" maxlength="30" autocomplete="tel"></label>
+          <label class="field"><span>Correo electrónico</span><input class="input" name="email" type="email" maxlength="150" autocomplete="email"></label>
+        </div>
+        <p class="hint" style="margin:-6px 0 0">Deja al menos un correo o un teléfono para enviarte la respuesta.</p>
+        <label class="check"><input type="checkbox" name="menor_de_edad"> Soy menor de edad</label>
+        <label class="field" id="campoApoderado" hidden><span>Nombre del padre, madre o apoderado *</span><input class="input" name="apoderado" maxlength="150"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>2. Identificación del bien contratado</legend>
+        <div class="choice">
+          <label><input type="radio" name="bien_tipo" value="producto" checked><b>Producto</b></label>
+          <label><input type="radio" name="bien_tipo" value="servicio"><b>Servicio</b></label>
+        </div>
+        <label class="field"><span>Descripción *</span><input class="input" name="bien_descripcion" maxlength="500" required placeholder="Ej.: Blusa de lino talla M, comprada el 10/12"></label>
+        <label class="field"><span>Monto reclamado (S/)</span><input class="input" name="monto" type="number" min="0" step="0.01" placeholder="Opcional"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>3. Detalle de la reclamación</legend>
+        <div class="choice">
+          <label><input type="radio" name="tipo" value="reclamo" checked><b>Reclamo</b><small>Disconformidad con el producto o servicio.</small></label>
+          <label><input type="radio" name="tipo" value="queja"><b>Queja</b><small>Malestar con la atención, sin relación directa con el producto.</small></label>
+        </div>
+        <label class="field"><span>Detalle *</span><textarea class="input" name="detalle" rows="5" maxlength="3000" required></textarea></label>
+        <label class="field"><span>Pedido (¿qué solicitas?)</span><textarea class="input" name="pedido" rows="3" maxlength="2000"></textarea></label>
+      </fieldset>
+
+      <label class="check"><input type="checkbox" name="acepto" required> Declaro que los datos son verdaderos y acepto que se usen para atender este reclamo, según la <a href="privacidad.html" target="_blank">política de privacidad</a>.</label>
+
+      <div class="note legal-note">
+        <p>La formulación del reclamo no impide acudir a otras vías de solución de controversias ni es requisito previo para interponer una denuncia ante el INDECOPI.</p>
+        <p>El proveedor deberá dar respuesta al reclamo en un plazo no mayor a quince (15) días hábiles.</p>
+      </div>
+
+      <div class="alert" id="errorReclamo" hidden></div>
+      <button class="btn btn-accent" type="submit" id="btnEnviarReclamo">Enviar reclamo</button>
+    </form>
+
+    <div id="constancia" hidden></div>
+  </main>
+
+  <footer class="footer"><div class="container footer-bottom" id="pieLegal"></div></footer>
+
+  <script src="js/config.js"></script>
+  <script type="module" src="js/libro.js"></script>
+</body>
+</html>
