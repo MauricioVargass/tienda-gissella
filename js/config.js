@@ -18,7 +18,7 @@ window.TIENDA = {
     { metodo: "Efectivo al recoger", detalle: "Pagas cuando recoges tu prenda" },
   ],
 
-  direccionTienda: "Lima, Perú",
+  direccionTienda: "Chiclayo, Perú",
 
   // Datos legales (aparecen en el pie de página, el Libro de Reclamaciones
   // y la política de privacidad). Complétalos cuando tengas el RUC.
